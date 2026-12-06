@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Echo test</title>
+</head>
+
+<body>
+<input id="token" placeholder="Токен из /login" size="60">
+<button onclick="connect()">Подключиться</button>
+<br><br>
+<input id="msg" placeholder="Сообщение">
+<button onclick="send()">Отправить</button>
+<ul id="log"></ul>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sockjs-client/1.6.1/sockjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js"></script>
+<script>
+    let client = null;
+
+    function show(text) {
+        const li = document.createElement('li');
+        li.textContent = text;
+        document.getElementById('log').appendChild(li);
+    }
+
+    function connect() {
+        const token = document.getElementById('token').value;
+        client = Stomp.over(new SockJS('/ws'));
+
+        client.connect(
+            { Authorization: 'Bearer ' + token },
+            function () {
+                show('Подключено');
+                client.subscribe('/topic/echo', function (frame) {
+                    show(frame.body);
+                });
+            },
+            function (error) {
+                show('Ошибка подключения: ' + error);
+            }
+        );
+    }
+
+    function send() {
+        const input = document.getElementById('msg');
+        client.send('/app/echo', {}, input.value);
+        input.value = '';
+    }
+</script>
+</body>

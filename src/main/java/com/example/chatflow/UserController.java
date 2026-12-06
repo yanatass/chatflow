@@ -19,8 +19,9 @@ public class UserController {
     }
 
     @PostMapping("/login")
-    public String login(@RequestBody @Valid UserLoginRequest userLoginRequest) {
-        return userService.login(userLoginRequest);
+    public LoginResponse login(@RequestBody @Valid UserLoginRequest userLoginRequest) {
+        String token = userService.login(userLoginRequest);
+        return new LoginResponse(token);
     }
 
 

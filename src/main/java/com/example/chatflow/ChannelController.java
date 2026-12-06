@@ -1,6 +1,7 @@
 package com.example.chatflow;
 
 import jakarta.validation.Valid;
+import org.springframework.security.core.Authentication;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
@@ -21,13 +22,14 @@ public class ChannelController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ChannelDto createChannel(@RequestBody @Valid CreateChannelRequest request) {
-        return channelService.createChannel(request.getName(), request.getUsername());
+    public ChannelDto createChannel(@RequestBody @Valid CreateChannelRequest request, Authentication authentication) {
+        return channelService.createChannel(request.getName(), authentication.getName());
     }
 
     @PostMapping("/{channelId}/join")
-    public String joinChannel(@PathVariable Long channelId, @RequestParam Long userId) {
-        return channelService.joinChannel(channelId, userId);
+    @ResponseStatus(HttpStatus.CREATED)
+    public String joinChannel(@PathVariable Long channelId, Authentication authentication) {
+        return channelService.joinChannel(channelId, authentication.getName());
     }
 
     @GetMapping("{channelId}/getInfo")

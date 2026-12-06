@@ -1,6 +1,7 @@
 package com.example.chatflow;
 
 import jakarta.validation.Valid;
+import org.springframework.security.core.Authentication;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -18,8 +19,8 @@ public class MessageController {
 
     @PostMapping("/api/channels/{channelId}/messages")
     @ResponseStatus(HttpStatus.CREATED)
-    public MessageDto sendMessage(@PathVariable Long channelId, @RequestBody @Valid MessageDto messageDto ) {
-        return messageService.sendMessage(channelId, messageDto.getContent(), messageDto.getUsername());
+    public MessageDto sendMessage(@PathVariable Long channelId, @RequestBody @Valid MessageDto messageDto, Authentication authentication) {
+        return messageService.sendMessage(channelId, messageDto.getContent(), authentication.getName());
     }
 
     @GetMapping("/api/channels/{channelId}/messages")

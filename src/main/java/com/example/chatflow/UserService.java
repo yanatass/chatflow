@@ -2,14 +2,19 @@ package com.example.chatflow;
 
 
 
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class UserService {
     private final UserRepository userRepository;
-    public UserService(UserRepository userRepository) {
+    private final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
+    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService) {
         this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.jwtService = jwtService;
     }
 
     public UserDto userToDto(User user){
@@ -31,7 +36,7 @@ public class UserService {
         User user1 = new User();
         user1.setUsername(user.getUsername());
         user1.setEmail(user.getEmail());
-        user1.setPassword(user.getPassword());
+        user1.setPassword(passwordEncoder.encode(user.getPassword()));
         userRepository.save(user1);
         return userToDto(user1);
 
@@ -39,11 +44,11 @@ public class UserService {
     }
 
     public String login(UserLoginRequest userLoginRequest){
-        User user1 = userRepository.findByUsername(userLoginRequest.getUsername()) .orElseThrow(() -> new NotFoundException("User not found"));
-        if(!user1.getPassword().equals(userLoginRequest.getPassword())){
-            throw new InvalidCredentialsException("Wrong password");
+        User user1 = userRepository.findByUsername(userLoginRequest.getUsername()) .orElseThrow(() -> new InvalidCredentialsException("Invalid username or password"));
+        if(!passwordEncoder.matches(userLoginRequest.getPassword(), user1.getPassword())){
+            throw new InvalidCredentialsException("Invalid username or password");
         }
-         return "Welcome back, " + user1.getUsername() + "!";
+         return jwtService.generateToken(user1.getUsername());
 
 
     }

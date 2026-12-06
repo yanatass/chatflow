@@ -10,7 +10,6 @@ public class MessageDto {
     @NotBlank
     @Size(max = 2000)
     private String content;
-    @NotBlank
     private String username;
     private Instant createdAt;
 

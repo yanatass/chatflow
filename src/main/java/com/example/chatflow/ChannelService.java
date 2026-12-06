@@ -60,8 +60,8 @@ public class ChannelService {
     }
 
     @Transactional
-    public String joinChannel(Long channelId, Long userId) {
-        User members = userRepository.findById(userId).orElseThrow(() -> new NotFoundException("User not found"));
+    public String joinChannel(Long channelId, String username) {
+        User members = userRepository.findByUsername(username).orElseThrow(() -> new NotFoundException("User not found"));
         Channel channelForMember = channelRepository.findById(channelId).orElseThrow(() -> new NotFoundException("Channel not found"));
         if(channelMemberRepository.existsByUserAndChannel(members, channelForMember)){
             throw new AlreadyExistsException("User " + members.getUsername() + " already exists in the channel " + channelForMember.getName());
