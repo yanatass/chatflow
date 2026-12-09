@@ -3,8 +3,10 @@ package com.example.chatflow;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 
+import java.security.Principal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class ChannelService {
@@ -23,6 +25,15 @@ public class ChannelService {
         channelDto.setName(channel.getName());
         channelDto.setCreatedAt(channel.getCreatedAt());
         return channelDto;
+    }
+
+    public boolean isMember(Long channelId, String username){
+        Optional<User> user = userRepository.findByUsername(username);
+        Optional<Channel> channel = channelRepository.findById(channelId);
+        if (user.isEmpty() || channel.isEmpty()) {
+            return false;
+        }
+        return channelMemberRepository.existsByUserAndChannel(user.get(), channel.get());
     }
 
     @Transactional

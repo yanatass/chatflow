@@ -6,8 +6,11 @@
 </head>
 
 <body>
-<input id="token" placeholder="Токен из /login" size="60">
+<input id="token" placeholder="Токен" size="60">
 <button onclick="connect()">Подключиться</button>
+<br><br>
+<input id="channelId" placeholder="ID канала" size="10">
+<button onclick="subscribe()">Войти в канал</button>
 <br><br>
 <input id="msg" placeholder="Сообщение">
 <button onclick="send()">Отправить</button>
@@ -27,24 +30,27 @@
     function connect() {
         const token = document.getElementById('token').value;
         client = Stomp.over(new SockJS('/ws'));
-
         client.connect(
             { Authorization: 'Bearer ' + token },
-            function () {
-                show('Подключено');
-                client.subscribe('/topic/echo', function (frame) {
-                    show(frame.body);
-                });
-            },
-            function (error) {
-                show('Ошибка подключения: ' + error);
-            }
+            function () { show('Подключено'); },
+            function (error) { show('Ошибка подключения: ' + error); }
         );
+        client.subscribe('/user/queue/errors', function (f) { show('Ошибка: ' + f.body); });
+    }
+
+    function subscribe() {
+        const id = document.getElementById('channelId').value;
+        client.subscribe('/topic/channels/' + id, function (frame) {
+            const m = JSON.parse(frame.body);
+            show(m.username + ': ' + m.content);
+        });
+        show('Подписка на канал ' + id);
     }
 
     function send() {
+        const id = document.getElementById('channelId').value;
         const input = document.getElementById('msg');
-        client.send('/app/echo', {}, input.value);
+        client.send('/app/channels/' + id + '/messages', {}, input.value);
         input.value = '';
     }
 </script>

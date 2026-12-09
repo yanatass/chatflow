@@ -9,14 +9,18 @@ import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.stereotype.Component;
 
+import java.nio.file.AccessDeniedException;
+import java.security.Principal;
 import java.util.List;
 
 @Component
 public class JwtChannelInterceptor implements ChannelInterceptor {
         private final JwtService jwtService;
+        private final ChannelService channelService;
 
-        public JwtChannelInterceptor(JwtService jwtService) {
+        public JwtChannelInterceptor(JwtService jwtService, ChannelService channelService) {
             this.jwtService = jwtService;
+            this.channelService = channelService;
         }
 
         @Override
@@ -35,7 +39,31 @@ public class JwtChannelInterceptor implements ChannelInterceptor {
                     throw new IllegalArgumentException("Invalid JWT token");
                 }
             }
+
+            else if (accessor != null && StompCommand.SUBSCRIBE.equals(accessor.getCommand())) {
+                String address = accessor.getDestination();
+                if (address != null && address.startsWith("/topic/channels/")) {
+                    if (accessor.getUser() == null) {
+                        throw new IllegalArgumentException("User is not authenticated");
+                    }
+                    String id = address.substring("/topic/channels/".length());
+                    Long channelId;
+                    try {
+                        channelId = Long.parseLong(id);
+                    } catch (NumberFormatException e) {
+                        throw new IllegalArgumentException("Invalid channel ID");
+                    }
+                    String username = accessor.getUser().getName();
+                    if (!channelService.isMember(channelId, username)) {
+                        throw new NotChannelMemberException(
+                                "Not a member of this channel"
+                        );
+                    }
+                }
+            }
+
             return message;
+
         }
     }
 
