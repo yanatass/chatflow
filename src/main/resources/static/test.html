@@ -2,22 +2,32 @@
 <html>
 <head>
     <meta charset="UTF-8">
-    <title>Echo test</title>
+    <title>ChatFlow Test</title>
 </head>
-
 <body>
+
 <input id="token" placeholder="Токен" size="60">
 <button onclick="connect()">Подключиться</button>
+
 <br><br>
+
 <input id="channelId" placeholder="ID канала" size="10">
 <button onclick="subscribe()">Войти в канал</button>
+
 <br><br>
+
 <input id="msg" placeholder="Сообщение">
 <button onclick="send()">Отправить</button>
+
+<br><br>
+
+<button onclick="getOnlineUsers()">Кто онлайн?</button>
+
 <ul id="log"></ul>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/sockjs-client/1.6.1/sockjs.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js"></script>
+
 <script>
     let client = null;
 
@@ -29,29 +39,97 @@
 
     function connect() {
         const token = document.getElementById('token').value;
+
+        if (client && client.connected) {
+            show('Вы уже подключены');
+            return;
+        }
+
         client = Stomp.over(new SockJS('/ws'));
+        client.debug = function () {};
+
         client.connect(
             { Authorization: 'Bearer ' + token },
-            function () { show('Подключено'); },
-            function (error) { show('Ошибка подключения: ' + error); }
+
+            function () {
+                show('Подключено');
+
+                client.subscribe('/user/queue/errors', function (frame) {
+                    show('Ошибка: ' + frame.body);
+                });
+
+                client.subscribe('/topic/presence', function (frame) {
+                    const event = JSON.parse(frame.body);
+
+                    const status = event.status === 'ONLINE'
+                        ? 'онлайн'
+                        : 'оффлайн';
+
+                    show(event.username + ' — ' + status);
+                });
+            },
+
+            function (error) {
+                show('Ошибка подключения: ' + error);
+            }
         );
-        client.subscribe('/user/queue/errors', function (f) { show('Ошибка: ' + f.body); });
     }
 
     function subscribe() {
+        if (!client || !client.connected) {
+            show('Сначала подключитесь');
+            return;
+        }
+
         const id = document.getElementById('channelId').value;
+
         client.subscribe('/topic/channels/' + id, function (frame) {
             const m = JSON.parse(frame.body);
             show(m.username + ': ' + m.content);
         });
+
         show('Подписка на канал ' + id);
     }
 
     function send() {
+        if (!client || !client.connected) {
+            show('Сначала подключитесь');
+            return;
+        }
+
         const id = document.getElementById('channelId').value;
         const input = document.getElementById('msg');
+
         client.send('/app/channels/' + id + '/messages', {}, input.value);
         input.value = '';
     }
+
+    async function getOnlineUsers() {
+        const token = document.getElementById('token').value;
+
+        try {
+            const response = await fetch('/api/presence', {
+                headers: {
+                    Authorization: 'Bearer ' + token
+                }
+            });
+
+            if (!response.ok) {
+                show('Ошибка HTTP: ' + response.status);
+                return;
+            }
+
+            const users = await response.json();
+
+            show('Онлайн: ' + (users.length
+                ? users.join(', ')
+                : 'Никого нет'));
+
+        } catch (error) {
+            show('Ошибка: ' + error.message);
+        }
+    }
 </script>
+
 </body>
+</html>

@@ -8,9 +8,6 @@ import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.stereotype.Component;
-
-import java.nio.file.AccessDeniedException;
-import java.security.Principal;
 import java.util.List;
 
 @Component
