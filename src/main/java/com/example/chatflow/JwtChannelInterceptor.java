@@ -23,7 +23,7 @@ public class JwtChannelInterceptor implements ChannelInterceptor {
         @Override
         public Message<?> preSend(Message<?> message, MessageChannel channel) {
             StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
-            if (accessor != null && StompCommand.CONNECT.equals(accessor.getCommand())) {
+            if (accessor != null && (StompCommand.CONNECT.equals(accessor.getCommand()) || StompCommand.STOMP.equals(accessor.getCommand()))) {
                 String authHeader = accessor.getFirstNativeHeader("Authorization");
                 if(authHeader == null || !authHeader.startsWith("Bearer ")) {
                     throw new IllegalArgumentException("Invalid JWT token");
@@ -39,10 +39,19 @@ public class JwtChannelInterceptor implements ChannelInterceptor {
 
             else if (accessor != null && StompCommand.SUBSCRIBE.equals(accessor.getCommand())) {
                 String address = accessor.getDestination();
-                if (address != null && address.startsWith("/topic/channels/")) {
-                    if (accessor.getUser() == null) {
-                        throw new IllegalArgumentException("User is not authenticated");
-                    }
+                if (accessor.getUser() == null) {
+                    throw new IllegalArgumentException("User not logged in");
+                }
+
+                if (address == null) {
+                    throw new IllegalArgumentException("Invalid destination");
+                }
+
+                if (address.equals("/user/queue/messages") || address.equals("/user/queue/errors") || address.equals("/topic/presence")) {
+                    return message;
+                }
+
+                if (address.startsWith("/topic/channels/")) {
                     String id = address.substring("/topic/channels/".length());
                     Long channelId;
                     try {
@@ -52,15 +61,37 @@ public class JwtChannelInterceptor implements ChannelInterceptor {
                     }
                     String username = accessor.getUser().getName();
                     if (!channelService.isMember(channelId, username)) {
-                        throw new NotChannelMemberException(
-                                "Not a member of this channel"
-                        );
+                        throw new NotChannelMemberException("Not a member of this channel");
                     }
+                    return message;
                 }
+                throw new IllegalArgumentException("Access denied");
             }
+            else if (accessor != null && StompCommand.SEND.equals(accessor.getCommand())) {
+                String address = accessor.getDestination();
+                if (accessor.getUser() == null) {
+                    throw new IllegalArgumentException("User not logged in");
+                }
 
+                if (address == null) {
+                    throw new IllegalArgumentException("Invalid destination");
+                }
+
+                if (address.equals("/app/direct/messages") || address.matches("/app/channels/\\d+/messages")) {
+                    return message;
+                }
+
+                throw new IllegalArgumentException("Access denied");
+            }
             return message;
 
         }
-    }
+
+
+}
+
+
+
+
+
 

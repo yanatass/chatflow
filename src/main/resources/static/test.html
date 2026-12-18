@@ -6,12 +6,18 @@
 </head>
 <body>
 
-<input id="token" placeholder="Токен" size="60">
+<h3>Подключение</h3>
+
+<input id="token" placeholder="JWT-токен" size="60">
 <button onclick="connect()">Подключиться</button>
+<button onclick="disconnect()">Отключиться</button>
+<button onclick="getOnlineUsers()">Кто онлайн?</button>
 
-<br><br>
+<hr>
 
-<input id="channelId" placeholder="ID канала" size="10">
+<h3>Каналы</h3>
+
+<input id="channelId" placeholder="ID канала">
 <button onclick="subscribe()">Войти в канал</button>
 
 <br><br>
@@ -19,9 +25,37 @@
 <input id="msg" placeholder="Сообщение">
 <button onclick="send()">Отправить</button>
 
+<hr>
+
+<h3>Личные сообщения</h3>
+
+<input id="receiver" placeholder="Имя получателя">
+
 <br><br>
 
-<button onclick="getOnlineUsers()">Кто онлайн?</button>
+<input id="directMsg" placeholder="Личное сообщение">
+<button onclick="sendDirectMessage()">Отправить</button>
+<button onclick="getHistory()">История переписки</button>
+
+<hr>
+
+<h3>Проверка безопасности</h3>
+
+<button onclick="testForbiddenSubscribe()">
+    Запрещённая подписка
+</button>
+
+<button onclick="testForbiddenSend()">
+    Запрещённая отправка
+</button>
+
+<hr>
+
+<h3>Лог событий</h3>
+
+<button onclick="document.getElementById('log').innerHTML = ''">
+    Очистить
+</button>
 
 <ul id="log"></ul>
 
@@ -30,6 +64,7 @@
 
 <script>
     let client = null;
+    let connecting = false;
 
     function show(text) {
         const li = document.createElement('li');
@@ -37,21 +72,33 @@
         document.getElementById('log').appendChild(li);
     }
 
-    function connect() {
-        const token = document.getElementById('token').value;
+    function getToken() {
+        return document.getElementById('token').value.trim();
+    }
 
-        if (client && client.connected) {
-            show('Вы уже подключены');
+    function isConnected() {
+        if (!client || !client.connected) {
+            show('Сначала подключитесь');
+            return false;
+        }
+        return true;
+    }
+
+    function connect() {
+        if (connecting || (client && client.connected)) {
+            show('Подключение уже существует');
             return;
         }
 
+        connecting = true;
         client = Stomp.over(new SockJS('/ws'));
         client.debug = function () {};
 
         client.connect(
-            { Authorization: 'Bearer ' + token },
+            { Authorization: 'Bearer ' + getToken() },
 
             function () {
+                connecting = false;
                 show('Подключено');
 
                 client.subscribe('/user/queue/errors', function (frame) {
@@ -60,66 +107,102 @@
 
                 client.subscribe('/topic/presence', function (frame) {
                     const event = JSON.parse(frame.body);
+                    show(event.username + ' — ' + event.status);
+                });
 
-                    const status = event.status === 'ONLINE'
-                        ? 'онлайн'
-                        : 'оффлайн';
-
-                    show(event.username + ' — ' + status);
+                client.subscribe('/user/queue/messages', function (frame) {
+                    const m = JSON.parse(frame.body);
+                    show('[ЛИЧНОЕ] ' + m.sender + ': ' + m.content);
                 });
             },
 
             function (error) {
-                show('Ошибка подключения: ' + error);
+                connecting = false;
+                show('Ошибка WebSocket: ' + (error.body || error));
             }
         );
     }
 
+    function disconnect() {
+        if (!isConnected()) return;
+
+        client.disconnect(function () {
+            show('Отключено');
+            client = null;
+        });
+    }
+
     function subscribe() {
-        if (!client || !client.connected) {
-            show('Сначала подключитесь');
-            return;
-        }
+        if (!isConnected()) return;
 
         const id = document.getElementById('channelId').value;
 
         client.subscribe('/topic/channels/' + id, function (frame) {
             const m = JSON.parse(frame.body);
-            show(m.username + ': ' + m.content);
+            show('[КАНАЛ] ' + m.username + ': ' + m.content);
         });
 
         show('Подписка на канал ' + id);
     }
 
     function send() {
-        if (!client || !client.connected) {
-            show('Сначала подключитесь');
-            return;
-        }
+        if (!isConnected()) return;
 
         const id = document.getElementById('channelId').value;
         const input = document.getElementById('msg');
 
-        client.send('/app/channels/' + id + '/messages', {}, input.value);
+        client.send(
+            '/app/channels/' + id + '/messages',
+            {},
+            input.value
+        );
+
         input.value = '';
     }
 
-    async function getOnlineUsers() {
-        const token = document.getElementById('token').value;
+    function sendDirectMessage() {
+        if (!isConnected()) return;
 
-        try {
-            const response = await fetch('/api/presence', {
-                headers: {
-                    Authorization: 'Bearer ' + token
-                }
-            });
+        const receiver = document.getElementById('receiver').value.trim();
+        const input = document.getElementById('directMsg');
 
-            if (!response.ok) {
-                show('Ошибка HTTP: ' + response.status);
-                return;
+        if (!receiver || !input.value.trim()) {
+            show('Введите получателя и сообщение');
+            return;
+        }
+
+        const request = {
+            receiver: receiver,
+            content: input.value
+        };
+
+        client.send(
+            '/app/direct/messages',
+            { 'content-type': 'application/json' },
+            JSON.stringify(request)
+        );
+
+        show('[ЗАПРОС] ' + receiver + ': ' + input.value);
+        input.value = '';
+    }
+
+    async function apiGet(url) {
+        const response = await fetch(url, {
+            headers: {
+                Authorization: 'Bearer ' + getToken()
             }
+        });
 
-            const users = await response.json();
+        if (!response.ok) {
+            throw new Error('HTTP ' + response.status);
+        }
+
+        return await response.json();
+    }
+
+    async function getOnlineUsers() {
+        try {
+            const users = await apiGet('/api/presence');
 
             show('Онлайн: ' + (users.length
                 ? users.join(', ')
@@ -128,6 +211,54 @@
         } catch (error) {
             show('Ошибка: ' + error.message);
         }
+    }
+
+    async function getHistory() {
+        const receiver = document.getElementById('receiver').value.trim();
+
+        if (!receiver) {
+            show('Введите имя собеседника');
+            return;
+        }
+
+        try {
+            const page = await apiGet(
+                '/api/direct-messages/' +
+                encodeURIComponent(receiver) +
+                '?page=0&size=20'
+            );
+
+            show('--- История переписки ---');
+
+            if (page.content.length === 0) {
+                show('Сообщений нет');
+            }
+
+            page.content.forEach(m => {
+                show(m.sender + ' → ' + m.receiver + ': ' + m.content);
+            });
+
+        } catch (error) {
+            show('Ошибка: ' + error.message);
+        }
+    }
+
+    function testForbiddenSubscribe() {
+        if (!isConnected()) return;
+
+        show('Проверка запрещённой подписки...');
+
+        client.subscribe('/queue/messages', function () {
+            show('ОШИБКА: получено сообщение из запрещённой очереди');
+        });
+    }
+
+    function testForbiddenSend() {
+        if (!isConnected()) return;
+
+        show('Проверка запрещённой отправки...');
+
+        client.send('/topic/presence', {}, 'Forbidden test');
     }
 </script>
 
