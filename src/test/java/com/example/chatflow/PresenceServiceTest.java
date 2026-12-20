@@ -1,6 +1,7 @@
 package com.example.chatflow;
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.example.chatflow.service.PresenceService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 

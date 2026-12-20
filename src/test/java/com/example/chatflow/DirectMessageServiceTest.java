@@ -1,5 +1,13 @@
 package com.example.chatflow;
 
+import com.example.chatflow.dto.DirectMessageDto;
+import com.example.chatflow.dto.DirectMessageRequest;
+import com.example.chatflow.entity.DirectMessage;
+import com.example.chatflow.entity.User;
+import com.example.chatflow.exception.NotFoundException;
+import com.example.chatflow.repository.DirectMessageRepository;
+import com.example.chatflow.repository.UserRepository;
+import com.example.chatflow.service.DirectMessageService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
