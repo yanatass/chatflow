@@ -7,8 +7,6 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface DirectMessageRepository extends JpaRepository<DirectMessage, Long> {
-    @Query("SELECT m FROM DirectMessage m WHERE " +
-            "(m.sender = :first AND m.receiver = :second) OR " +
-            "(m.sender = :second AND m.receiver = :first)")
+    @Query("SELECT m FROM DirectMessage m WHERE " + "(m.sender = :first AND m.receiver = :second) OR " + "(m.sender = :second AND m.receiver = :first)")
     Page<DirectMessage> getDirectMessages(@Param("first") User first, @Param("second") User second, Pageable pageable);
 }
